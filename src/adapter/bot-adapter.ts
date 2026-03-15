@@ -2,7 +2,7 @@ import { Bot, InputFile, type Api, type RawApi } from "grammy";
 import { SocksProxyAgent } from "socks-proxy-agent";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import type { TelegramAdapter, AdapterCapabilities } from "./interface.js";
-import type { TgChat, TgMessage, TgUser, SendResult } from "../types.js";
+import type { TgChat, TgMessage, TgUser, TgFileInfo, SendResult } from "../types.js";
 import type { AppConfig } from "../config.js";
 import { MessageStore } from "../store/message-store.js";
 
@@ -60,6 +60,76 @@ export class BotAdapter implements TelegramAdapter {
     // Collect all incoming messages
     this.bot.on("message", (ctx) => {
       const msg = ctx.message;
+
+      // Extract file info from various message types
+      let file: TgFileInfo | undefined;
+      if (msg.document) {
+        file = {
+          file_id: msg.document.file_id,
+          file_unique_id: msg.document.file_unique_id,
+          file_type: "document",
+          file_name: msg.document.file_name,
+          mime_type: msg.document.mime_type,
+          file_size: msg.document.file_size,
+        };
+      } else if (msg.photo && msg.photo.length > 0) {
+        const largest = msg.photo[msg.photo.length - 1];
+        file = {
+          file_id: largest.file_id,
+          file_unique_id: largest.file_unique_id,
+          file_type: "photo",
+          file_size: largest.file_size,
+        };
+      } else if (msg.video) {
+        file = {
+          file_id: msg.video.file_id,
+          file_unique_id: msg.video.file_unique_id,
+          file_type: "video",
+          file_name: msg.video.file_name,
+          mime_type: msg.video.mime_type,
+          file_size: msg.video.file_size,
+        };
+      } else if (msg.audio) {
+        file = {
+          file_id: msg.audio.file_id,
+          file_unique_id: msg.audio.file_unique_id,
+          file_type: "audio",
+          file_name: msg.audio.file_name,
+          mime_type: msg.audio.mime_type,
+          file_size: msg.audio.file_size,
+        };
+      } else if (msg.voice) {
+        file = {
+          file_id: msg.voice.file_id,
+          file_unique_id: msg.voice.file_unique_id,
+          file_type: "voice",
+          mime_type: msg.voice.mime_type,
+          file_size: msg.voice.file_size,
+        };
+      } else if (msg.video_note) {
+        file = {
+          file_id: msg.video_note.file_id,
+          file_unique_id: msg.video_note.file_unique_id,
+          file_type: "video_note",
+          file_size: msg.video_note.file_size,
+        };
+      } else if (msg.sticker) {
+        file = {
+          file_id: msg.sticker.file_id,
+          file_unique_id: msg.sticker.file_unique_id,
+          file_type: "sticker",
+        };
+      } else if (msg.animation) {
+        file = {
+          file_id: msg.animation.file_id,
+          file_unique_id: msg.animation.file_unique_id,
+          file_type: "animation",
+          file_name: msg.animation.file_name,
+          mime_type: msg.animation.mime_type,
+          file_size: msg.animation.file_size,
+        };
+      }
+
       const tgMsg: TgMessage = {
         message_id: msg.message_id,
         chat_id: msg.chat.id,
@@ -76,6 +146,7 @@ export class BotAdapter implements TelegramAdapter {
         text: msg.text,
         caption: msg.caption,
         reply_to_message_id: msg.reply_to_message?.message_id,
+        file,
       };
 
       // Track chat
@@ -187,6 +258,23 @@ export class BotAdapter implements TelegramAdapter {
       first_name: "first_name" in chat ? chat.first_name : undefined,
       last_name: "last_name" in chat ? chat.last_name : undefined,
     };
+  }
+
+  async downloadFile(fileId: string, destPath: string): Promise<string> {
+    const file = await this.bot.api.getFile(fileId);
+    const filePath = file.file_path;
+    if (!filePath) {
+      throw new Error("File path not available from Telegram API");
+    }
+    const url = `https://api.telegram.org/file/bot${this.bot.token}/${filePath}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to download file: ${response.statusText}`);
+    }
+    const { writeFile } = await import("node:fs/promises");
+    const buffer = Buffer.from(await response.arrayBuffer());
+    await writeFile(destPath, buffer);
+    return destPath;
   }
 
   onMessage(handler: (msg: TgMessage) => void): void {

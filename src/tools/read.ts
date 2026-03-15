@@ -6,6 +6,7 @@ import {
   getMessagesSchema,
   searchMessagesSchema,
   getChatInfoSchema,
+  downloadFileSchema,
 } from "./schemas.js";
 
 export function registerReadTools(server: McpServer, adapter: TelegramAdapter): void {
@@ -56,6 +57,16 @@ export function registerReadTools(server: McpServer, adapter: TelegramAdapter): 
     async (params) => {
       const chat = await adapter.getChatInfo(params.chat_id);
       return { content: [{ type: "text", text: JSON.stringify(chat) }] };
+    },
+  );
+
+  server.tool(
+    "download_file",
+    "Download a file received in a message (use file_id from get_messages result)",
+    downloadFileSchema.shape,
+    async (params) => {
+      const path = await adapter.downloadFile(params.file_id, params.dest_path);
+      return { content: [{ type: "text", text: JSON.stringify({ downloaded: path }) }] };
     },
   );
 }

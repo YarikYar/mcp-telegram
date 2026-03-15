@@ -60,3 +60,8 @@ export const searchMessagesSchema = z.object({
 export const getChatInfoSchema = z.object({
   chat_id: z.union([z.number(), z.string()]).describe("Chat ID or @username"),
 });
+
+export const downloadFileSchema = z.object({
+  file_id: z.string().describe("Telegram file_id from a received message's file info"),
+  dest_path: z.string().describe("Absolute path where to save the downloaded file"),
+});

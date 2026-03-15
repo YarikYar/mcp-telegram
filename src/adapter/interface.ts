@@ -25,6 +25,7 @@ export interface TelegramAdapter {
   getMessages(chatId: number | string, limit: number, offset: number): Promise<TgMessage[]>;
   searchMessages(chatId: number | string, query: string, limit: number, offset: number): Promise<TgMessage[]>;
   getChatInfo(chatId: number | string): Promise<TgChat>;
+  downloadFile(fileId: string, destPath: string): Promise<string>;
 
   onMessage?(handler: (msg: TgMessage) => void): void;
 }

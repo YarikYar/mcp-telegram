@@ -15,6 +15,15 @@ export interface TgChat {
   last_name?: string;
 }
 
+export interface TgFileInfo {
+  file_id: string;
+  file_unique_id: string;
+  file_type: "document" | "photo" | "video" | "audio" | "voice" | "video_note" | "sticker" | "animation";
+  file_name?: string;
+  mime_type?: string;
+  file_size?: number;
+}
+
 export interface TgMessage {
   message_id: number;
   chat_id: number;
@@ -23,6 +32,7 @@ export interface TgMessage {
   text?: string;
   caption?: string;
   reply_to_message_id?: number;
+  file?: TgFileInfo;
 }
 
 export interface SendResult {
